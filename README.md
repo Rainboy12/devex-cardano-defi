@@ -48,20 +48,20 @@ just clean    # Remove build artifacts
 cd off-chain
 npm install
 
-# Lock 100 ADA for 30 days (recovery 30 days after the end).
-# The demo wallet is both locker and beneficiary.
-npm run lock -- 100 30
+# Lock 100 ADA (100,000,000 lovelace) for 30 days (recovery 30 days after
+# the end). The demo wallet is both locker and beneficiary.
+just -f Justfile lock 100000000 30
 # → Lock TX: a1b2…  Vesting UTxO: 9f3c…#0
 
 # See the schedule and what is claimable right now
-npm run schedule -- a1b2…
+just -f Justfile schedule a1b2…
 # → total 100 ADA · vested 12.4 ADA · claimable 12.4 ADA
 
 # Claim what has vested (partial claims keep a continuation UTxO)
-npm run claim -- a1b2…
+just -f Justfile claim a1b2…
 
 # After the recovery time, the locker recovers the remainder
-npm run cancel -- a1b2…
+just -f Justfile cancel a1b2…
 ```
 
 The CLI reads its wallet and network from `.env` (`MNEMONIC`,
@@ -108,9 +108,15 @@ just test-integration
 
 Note: in this sandbox Yaci DevKit 0.12.0's port-availability check reports
 every port as unavailable even when free, so `just test-integration` cannot
-start its devnet here. The integration test itself is written and ready; a
-manual cardano-node + yaci-store devnet (cluster config already generated
-under `~/.yaci-cli/local-clusters/default/`) is the workaround being pursued.
+start its devnet here. The round-trip was instead validated on a **manual
+devnet** (cardano-node + Ogmios + Kupo, no yaci-store): the cluster config the
+yaci-cli generated (under `~/.yaci-cli/local-clusters/default/`) is reused,
+with the genesis start time moved to the present so the node forges from
+genesis. The off-chain code supports that stack natively via `OGMIOS_URL`
+(Kupo on the same host, port 1442, supplies UTxOs; Ogmios submits and serves
+protocol parameters). Reproduce it with
+`off-chain/scripts/manual-devnet-roundtrip.mjs` (fund the wallet first with
+cardano-cli from a genesis key; see the script's header).
 
 ## Network
 
@@ -127,4 +133,5 @@ To target a different network, edit that one line to `preview`, `preprod`, or `m
 - Off-chain unit tests: **6/6 pass**, TypeScript clean (`just test-off-chain`).
 - Bundled validator hash equals ContractsLibrary's pinned hash
   (`22de5b9b…6a8bb1`) — asserted in code and in tests.
-- Devnet round-trip: **in progress** (see the note above).
+- Devnet round-trip: **passed** on the manual devnet (lock → partial claim →
+  full claim → cancel; see above).

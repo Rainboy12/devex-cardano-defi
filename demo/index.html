@@ -102,20 +102,20 @@
     <pre>cd off-chain
 npm install
 
-# Lock 100 ADA for 30 days (recovery 30 days after the end).
-# The demo wallet is both locker and beneficiary.
-npm run lock -- 100 30
+# Lock 100 ADA (100,000,000 lovelace) for 30 days (recovery 30 days after
+# the end). The demo wallet is both locker and beneficiary.
+just -f Justfile lock 100000000 30
 # → Lock TX: a1b2…  Vesting UTxO: 9f3c…#0
 
 # See the schedule and what is claimable right now
-npm run schedule -- a1b2…
+just -f Justfile schedule a1b2…
 # → total 100 ADA · vested 12.4 ADA · claimable 12.4 ADA
 
 # Claim what has vested (partial claims keep a continuation UTxO)
-npm run claim -- a1b2…
+just -f Justfile claim a1b2…
 
 # After the recovery time, the locker recovers the remainder
-npm run cancel -- a1b2…</pre>
+just -f Justfile cancel a1b2…</pre>
     <p class="muted">Full commands in the repository README. No wallet is
     connected to this page; the demo runs in the terminal against a real chain.</p>
   </div>
@@ -156,9 +156,15 @@ npm run cancel -- a1b2…</pre>
       <li>Off-chain unit tests: <strong>6/6 pass</strong>, TypeScript clean —
         vesting math at boundaries, datum CBOR round-trip, bundled validator
         hash equals the library's pinned hash.</li>
-      <li>Devnet round-trip (lock → partial claim → full claim → cancel):
-        in progress — Yaci DevKit's port check reports every port unavailable
-        in this sandbox; a manual node + yaci-store devnet is being set up.</li>
+      <li>Devnet round-trip (lock → partial claim → full claim → cancel)
+        <strong>passed</strong> on a local devnet (cardano-node + Ogmios +
+        Kupo): partial claim left a continuation holding exactly
+        <code>total − vested</code> (4,998,246 lovelace), full claim and
+        cancel left no continuation. Transactions:
+        <code>fdd67042…</code> → <code>0cb40d1c…</code> (partial),
+        <code>691102e6…</code> → <code>cd53d985…</code> (full),
+        <code>1f2e0729…</code> → <code>f45e1750…</code> (cancel). Reproduce
+        it with <code>off-chain/scripts/manual-devnet-roundtrip.mjs</code>.</li>
     </ul>
   </div>
 </div>
