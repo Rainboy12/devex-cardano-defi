@@ -2,8 +2,15 @@
 /target/
 build/
 dist/
+# Aiken build output (the copy in blueprint/ is the committed contract)
+/on-chain/plutus.json
 # Generated code (e.g. blueprint bundled into the off-chain library)
 *.generated.ts
+
+# Devnet runtime logs (ephemeral; regenerated on every run)
+devnet/.yaci-devnet.log
+devnet/logs/
+devnet/yaci-cli.history
 
 # Dependencies
 node_modules/

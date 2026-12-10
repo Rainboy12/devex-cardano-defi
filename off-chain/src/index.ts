@@ -1,7 +1,7 @@
 // Library entry point. Re-exports the framework-agnostic core so the package
 // can be imported from a backend or a frontend:
 //
-//   import { GiftCardContract, getGiftCardValidators } from "devex-cardano-defi-off-chain";
+//   import { VestLockContract } from "devex-cardano-defi-off-chain";
 //
 // Node-only helpers (reading the blueprint from disk, building a wallet from
 // environment variables) live behind the "devex-cardano-defi-off-chain/node"

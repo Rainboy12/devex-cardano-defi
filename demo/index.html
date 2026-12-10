@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VestLock — Linear Vesting on Cardano</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0;
+    background: var(--bg, #f6f7f9); color: #1a2233; line-height: 1.55; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #10131a; color: #e6e9f0; }
+    .card { background: #171b26 !important; border-color: #2a3040 !important; }
+    code, pre { background: #0c0e14 !important; color: #d7e0ff !important; }
+    input, select { background: #0c0e14; color: #e6e9f0; border-color: #2a3040; }
+    th, td { border-color: #2a3040 !important; }
+  }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 2rem; margin: 0 0 4px; }
+  h2 { font-size: 1.3rem; margin-top: 40px; border-bottom: 1px solid #d5d9e2; padding-bottom: 6px; }
+  .sub { color: #5b6478; margin: 0 0 24px; }
+  .card { background: #fff; border: 1px solid #dfe3ea; border-radius: 12px; padding: 20px; margin: 16px 0; }
+  code, pre { background: #eef1f6; border-radius: 6px; }
+  code { padding: 1px 6px; font-size: .92em; }
+  pre { padding: 14px; overflow-x: auto; font-size: .85em; line-height: 1.5; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 12px 0; }
+  label { display: block; font-size: .85em; font-weight: 600; margin-bottom: 4px; }
+  input, select { width: 100%; padding: 8px 10px; border: 1px solid #c9cfdb; border-radius: 8px; font: inherit; }
+  .big { font-size: 1.6rem; font-weight: 700; }
+  .muted { color: #5b6478; font-size: .9em; }
+  table { border-collapse: collapse; width: 100%; font-size: .92em; }
+  th, td { border: 1px solid #dfe3ea; padding: 8px 10px; text-align: left; }
+  th { background: #eef1f6; }
+  @media (prefers-color-scheme: dark) { th { background: #1e2331; } }
+  svg { width: 100%; height: auto; display: block; }
+  .pill { display: inline-block; background: #0b5fff; color: #fff; border-radius: 999px;
+    padding: 2px 10px; font-size: .8em; font-weight: 600; }
+  a { color: #0b5fff; }
+  .links a { margin-right: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>VestLock</h1>
+  <p class="sub">Linear vesting vault for ADA on Cardano — lock once, release continuously.
+  <span class="pill">DeFi Cardano Hackathon</span></p>
+
+  <p>VestLock locks ADA for a beneficiary and releases it <strong>linearly</strong>
+  between a start time and an end time. The beneficiary claims whatever has vested
+  so far; the rest stays locked under the same terms. After a recovery time the
+  locker can recover anything left unclaimed. The schedule is fixed at lock time
+  and can never change.</p>
+
+  <p class="links">
+    <a href="https://github.com/Rainboy12/devex-cardano-defi">Repository</a>
+    <a href="https://github.com/Rainboy12/devex-cardano-defi/blob/main/spec/vesting.md">Specification</a>
+    <a href="https://github.com/input-output-hk/contracts-library">ContractsLibrary</a>
+  </p>
+
+  <h2>How much is vested right now?</h2>
+  <div class="card">
+    <div class="grid">
+      <div><label for="amount">Amount locked (ADA)</label>
+        <input id="amount" type="number" value="1000" min="1" step="1"></div>
+      <div><label for="days">Vesting length (days)</label>
+        <input id="days" type="number" value="30" min="1" step="1"></div>
+      <div><label for="elapsed">Days elapsed</label>
+        <input id="elapsed" type="range" min="0" max="30" step="0.1" value="10">
+        <span id="elapsedOut" class="muted">10.0 days</span></div>
+      <div><label for="recovery">Recovery grace (days after end)</label>
+        <input id="recovery" type="number" value="30" min="1" step="1"></div>
+    </div>
+    <svg id="chart" viewBox="0 0 640 260" role="img" aria-label="Vesting chart">
+      <line x1="60" y1="220" x2="620" y2="220" stroke="#8a93a6" stroke-width="1"/>
+      <line x1="60" y1="20" x2="60" y2="220" stroke="#8a93a6" stroke-width="1"/>
+      <text x="60" y="240" font-size="11" fill="#5b6478">start</text>
+      <text id="endLabel" x="380" y="240" font-size="11" fill="#5b6478">end (day 30)</text>
+      <text id="recLabel" x="520" y="240" font-size="11" fill="#5b6478">recovery</text>
+      <text x="8" y="30" font-size="11" fill="#5b6478">100%</text>
+      <text x="8" y="225" font-size="11" fill="#5b6478">0%</text>
+      <polyline id="line" fill="none" stroke="#0b5fff" stroke-width="2.5" points=""/>
+      <line id="nowLine" stroke="#e11d48" stroke-width="2" stroke-dasharray="5 4" y1="20" y2="220"/>
+      <circle id="nowDot" r="5" fill="#e11d48"/>
+    </svg>
+    <p>Vested so far: <span class="big" id="vestedOut">333.33 ADA</span>
+      <span class="muted" id="pctOut">(33.3%)</span></p>
+    <p class="muted">Claimable now: <span id="claimableOut">333.33 ADA</span> ·
+      still locked: <span id="lockedOut">666.67 ADA</span> ·
+      after the end, the beneficiary can claim everything; after the recovery
+      time, the locker can recover whatever is left.</p>
+    <p class="muted">Vested amount: <code>0</code> before start, <code>total</code>
+      at/after end, otherwise <code>floor(total × (now − start) / (end − start))</code>.
+      Time is read from the transaction validity range, so a claim can never
+      release more than has actually vested.</p>
+  </div>
+
+  <h2>Try it (CLI)</h2>
+  <div class="card">
+    <p>The off-chain package builds and submits the three transactions with
+    MeshJS. Point it at a devnet or at preprod/preview via Blockfrost.</p>
+    <pre>cd off-chain
+npm install
+
+# Lock 100 ADA for 30 days (recovery 30 days after the end).
+# The demo wallet is both locker and beneficiary.
+npm run lock -- 100 30
+# → Lock TX: a1b2…  Vesting UTxO: 9f3c…#0
+
+# See the schedule and what is claimable right now
+npm run schedule -- a1b2…
+# → total 100 ADA · vested 12.4 ADA · claimable 12.4 ADA
+
+# Claim what has vested (partial claims keep a continuation UTxO)
+npm run claim -- a1b2…
+
+# After the recovery time, the locker recovers the remainder
+npm run cancel -- a1b2…</pre>
+    <p class="muted">Full commands in the repository README. No wallet is
+    connected to this page; the demo runs in the terminal against a real chain.</p>
+  </div>
+
+  <h2>How it works</h2>
+  <div class="card">
+    <table>
+      <tr><th>Action</th><th>Who</th><th>When</th><th>What happens</th></tr>
+      <tr><td><strong>Lock</strong></td><td>Locker</td><td>any time</td>
+        <td>Creates a UTxO at the vesting script address with the inline datum
+        (beneficiary, locker, bundle, start, end, recovery).</td></tr>
+      <tr><td><strong>Claim</strong></td><td>Beneficiary</td><td>from start</td>
+        <td>Takes up to the vested amount. Before the end, a continuation UTxO
+        with the same datum must hold the unvested remainder. At/after the end,
+        the whole bundle can be taken.</td></tr>
+      <tr><td><strong>Cancel</strong></td><td>Locker</td><td>strictly after recovery</td>
+        <td>Recovers everything remaining. Cannot run early and cannot claw
+        back unvested funds.</td></tr>
+    </table>
+    <p style="margin-top:14px">The validator is ContractsLibrary's
+    <strong>linear vesting</strong> contract (Apache-2.0), built from
+    <code>input-output-hk/contracts-library-aiken</code> v0.2.0. Our build is
+    byte-identical to the library's pinned validator (hash
+    <code>22de5b9b…6a8bb1</code>), so the library's audited off-chain builders
+    (<code>@contracts-library/meshjs</code> v0.2.0) plug in directly. The
+    on-chain code enforces: beneficiary-only claims, no over-release
+    (count-preserving continuations), immutable schedules, inline datums only,
+    and locker recovery strictly after the recovery time.</p>
+  </div>
+
+  <h2>Validation</h2>
+  <div class="card">
+    <ul>
+      <li>Aiken validator tests: <strong>10/10 pass</strong> — partial claim,
+        over-release rejection, wrong signer, pre-start claim, full claim after
+        end, cancel after recovery, cancel at recovery time, cancel by
+        beneficiary, malformed schedule, datum-hash input.</li>
+      <li>Off-chain unit tests: <strong>6/6 pass</strong>, TypeScript clean —
+        vesting math at boundaries, datum CBOR round-trip, bundled validator
+        hash equals the library's pinned hash.</li>
+      <li>Devnet round-trip (lock → partial claim → full claim → cancel):
+        in progress — Yaci DevKit's port check reports every port unavailable
+        in this sandbox; a manual node + yaci-store devnet is being set up.</li>
+    </ul>
+  </div>
+</div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  function render() {
+    const total = Math.max(1, parseFloat($("amount").value) || 0);
+    const days = Math.max(1, parseFloat($("days").value) || 1);
+    const grace = Math.max(1, parseFloat($("recovery").value) || 1);
+    const elapsed = parseFloat($("elapsed").value) || 0;
+    $("elapsed").max = days + grace;
+    $("elapsedOut").textContent = elapsed.toFixed(1) + " days";
+    const vested = elapsed <= 0 ? 0 : elapsed >= days ? total
+      : Math.floor(total * elapsed / days * 100) / 100;
+    const pct = Math.min(100, elapsed / days * 100);
+    $("vestedOut").textContent = vested.toFixed(2) + " ADA";
+    $("pctOut").textContent = "(" + pct.toFixed(1) + "%)";
+    $("claimableOut").textContent = vested.toFixed(2) + " ADA";
+    $("lockedOut").textContent = (total - vested).toFixed(2) + " ADA";
+    $("endLabel").textContent = "end (day " + days + ")";
+    $("recLabel").textContent = "recovery (day " + (days + grace) + ")";
+    // Chart: x 60..620 maps 0..(days+grace); y 220..20 maps 0..total.
+    const X = (d) => 60 + (d / (days + grace)) * 560;
+    const Y = (v) => 220 - (v / total) * 200;
+    const pts = [[0, 0], [days, total], [days + grace, total]]
+      .map(([d, v]) => X(d).toFixed(1) + "," + Y(v).toFixed(1)).join(" ");
+    $("line").setAttribute("points", pts);
+    const nx = X(Math.min(elapsed, days + grace));
+    const ny = Y(vested);
+    $("nowLine").setAttribute("x1", nx); $("nowLine").setAttribute("x2", nx);
+    $("nowDot").setAttribute("cx", nx); $("nowDot").setAttribute("cy", ny);
+    $("endLabel").setAttribute("x", X(days) - 20);
+    $("recLabel").setAttribute("x", X(days + grace) - 40);
+  }
+  ["amount", "days", "elapsed", "recovery"].forEach((id) =>
+    $(id).addEventListener("input", render));
+  render();
+</script>
+</body>
+</html>

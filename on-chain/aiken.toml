@@ -15,4 +15,11 @@ name = "aiken-lang/stdlib"
 version = "v4.0.0"
 source = "github"
 
+# Linear vesting logic (ContractsLibrary, Apache-2.0) — the reusable
+# predicates live in this package; our validator is a thin wrapper over them.
+[[dependencies]]
+name = "input-output-hk/contracts-library-aiken"
+version = "v0.2.0"
+source = "github"
+
 [config]
